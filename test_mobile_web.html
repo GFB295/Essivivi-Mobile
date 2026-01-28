@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test ESSIVI Mobile</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2196F3;
+            margin-bottom: 10px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #1976D2;
+        }
+        button.secondary {
+            background-color: #4CAF50;
+        }
+        button.secondary:hover {
+            background-color: #45a049;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .agents-list {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .agent-item {
+            margin-bottom: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 3px;
+            cursor: pointer;
+            border: 1px solid #ddd;
+        }
+        .agent-item:hover {
+            background-color: #e9ecef;
+        }
+        .agent-name {
+            font-weight: bold;
+            color: #2196F3;
+        }
+        .agent-details {
+            font-size: 12px;
+            color: #666;
+        }
+        .clear-btn {
+            background-color: #dc3545;
+            font-size: 14px;
+            padding: 8px;
+        }
+        .clear-btn:hover {
+            background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">📱 ESSIVI Mobile</div>
+            <div>Simulateur de test</div>
+        </div>
+        
+        <div class="agents-list">
+            <h3>👥 Agents de test disponibles</h3>
+            <div class="agent-item" onclick="selectAgent('+22870123456', 'Marco2025!')">
+                <div class="agent-name">Marco Labour</div>
+                <div class="agent-details">📱 +22870123456 | 🆔 LIV-000002</div>
+            </div>
+            <div class="agent-item" onclick="selectAgent('+22890234567', 'Agent2025!')">
+                <div class="agent-name">Jean Dupont</div>
+                <div class="agent-details">📱 +22890234567 | 🆔 LIV-000005</div>
+            </div>
+            <div class="agent-item" onclick="selectAgent('+22891345678', 'Agent2025!')">
+                <div class="agent-name">Marie Martin</div>
+                <div class="agent-details">📱 +22891345678 | 🆔 LIV-000006</div>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label for="phone">📱 Téléphone:</label>
+            <input type="text" id="phone" value="+22870123456" placeholder="+228XXXXXXXX">
+        </div>
+        
+        <div class="form-group">
+            <label for="password">🔑 Mot de passe:</label>
+            <input type="password" id="password" value="Marco2025!" placeholder="Mot de passe">
+        </div>
+        
+        <button onclick="testMobileLogin()">🔐 Tester la connexion complète</button>
+        <button onclick="testApiHealth()" class="secondary">🌐 Tester l'API seulement</button>
+        <button onclick="clearResults()" class="clear-btn">🗑️ Effacer les résultats</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:5000/api';
+        let stepCounter = 0;
+        
+        function selectAgent(phone, password) {
+            document.getElementById('phone').value = phone;
+            document.getElementById('password').value = password;
+            log(`👤 Agent sélectionné: ${phone}`, 'info');
+        }
+        
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `result ${type}`;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            results.appendChild(div);
+            results.scrollTop = results.scrollHeight;
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+            stepCounter = 0;
+        }
+        
+        async function testApiHealth() {
+            stepCounter = 0;
+            log('🔍 Test de santé de l\'API ESSIVI...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/mobile/version`);
+                if (response.ok) {
+                    const data = await response.json();
+                    log(`✅ API accessible - Version: ${data.api_version}`, 'success');
+                    log(`📱 Support mobile: ${data.mobile_support}`, 'success');
+                    log(`🔧 Fonctionnalités: ${data.features.join(', ')}`, 'success');
+                } else {
+                    log(`❌ API erreur: ${response.status}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Erreur connexion API: ${error.message}`, 'error');
+                log('💡 Vérifiez que l\'API est démarrée: cd ../Esssivi_Api-main && python run.py', 'info');
+            }
+        }
+        
+        async function testMobileLogin() {
+            const phone = document.getElementById('phone').value;
+            const password = document.getElementById('password').value;
+            
+            if (!phone || !password) {
+                log('❌ Veuillez remplir tous les champs', 'error');
+                return;
+            }
+            
+            stepCounter = 0;
+            log('🚀 Démarrage du test de connexion mobile complet...', 'info');
+            log(`📱 Agent: ${phone}`, 'info');
+            
+            try {
+                // Étape 1: Test de santé de l'API
+                stepCounter++;
+                log(`${stepCounter}️⃣ Vérification de l'API...`);
+                const healthResponse = await fetch(`${API_BASE_URL}/mobile/version`);
+                if (!healthResponse.ok) {
+                    log('❌ API non accessible', 'error');
+                    return;
+                }
+                const healthData = await healthResponse.json();
+                log(`✅ API v${healthData.api_version} accessible`, 'success');
+                
+                // Étape 2: Validation de l'agent
+                stepCounter++;
+                log(`${stepCounter}️⃣ Validation de l'agent...`);
+                const validateResponse = await fetch(`${API_BASE_URL}/mobile/validate-agent`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone })
+                });
+                
+                if (validateResponse.ok) {
+                    const validateData = await validateResponse.json();
+                    if (validateData.valid) {
+                        const userInfo = validateData.user_info;
+                        log(`✅ Agent validé: ${userInfo.name}`, 'success');
+                        log(`🆔 Code employé: ${userInfo.employee_code}`, 'success');
+                        log(`🔑 Rôle: ${userInfo.role}`, 'success');
+                    } else {
+                        log('❌ Agent non valide', 'error');
+                        return;
+                    }
+                } else {
+                    const errorData = await validateResponse.json();
+                    log(`❌ Erreur validation: ${errorData.error}`, 'error');
+                    return;
+                }
+                
+                // Étape 3: Connexion
+                stepCounter++;
+                log(`${stepCounter}️⃣ Connexion avec identifiants...`);
+                const loginResponse = await fetch(`${API_BASE_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, password })
+                });
+                
+                if (loginResponse.ok) {
+                    const loginData = await loginResponse.json();
+                    log('✅ Connexion réussie', 'success');
+                    log(`📧 Email: ${loginData.email}`, 'success');
+                    
+                    if (loginData.otp) {
+                        log(`🔑 Code OTP (mode debug): ${loginData.otp}`, 'success');
+                        
+                        // Étape 4: Vérification OTP automatique
+                        stepCounter++;
+                        log(`${stepCounter}️⃣ Vérification OTP automatique...`);
+                        const otpResponse = await fetch(`${API_BASE_URL}/auth/verify-login-otp`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ phone, otp: loginData.otp })
+                        });
+                        
+                        if (otpResponse.ok) {
+                            const otpData = await otpResponse.json();
+                            const user = otpData.user;
+                            const token = otpData.access_token;
+                            
+                            log('✅ Vérification OTP réussie', 'success');
+                            log(`👤 Connecté: ${user.first_name} ${user.last_name}`, 'success');
+                            log(`🔑 Rôle: ${user.role}`, 'success');
+                            log(`🎫 Token obtenu: ${token.substring(0, 20)}...`, 'success');
+                            
+                            // Étape 5: Test des routes mobiles
+                            await testMobileRoutes(token);
+                        } else {
+                            const otpError = await otpResponse.json();
+                            log(`❌ Erreur OTP: ${otpError.error}`, 'error');
+                        }
+                    } else {
+                        log('⚠️ OTP non exposé (normal en production)', 'info');
+                        log('💡 En production, l\'agent recevrait un SMS avec le code OTP', 'info');
+                    }
+                } else {
+                    const errorData = await loginResponse.json();
+                    log(`❌ Erreur connexion: ${errorData.error}`, 'error');
+                }
+                
+            } catch (error) {
+                log(`❌ Erreur inattendue: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testMobileRoutes(token) {
+            stepCounter++;
+            log(`${stepCounter}️⃣ Test des routes mobiles authentifiées...`);
+            
+            const headers = {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            };
+            
+            let successCount = 0;
+            const totalTests = 3;
+            
+            // Test 1: Profil mobile
+            try {
+                const profileResponse = await fetch(`${API_BASE_URL}/mobile/auth/profile`, { headers });
+                if (profileResponse.ok) {
+                    const profileData = await profileResponse.json();
+                    const livreur = profileData.livreur;
+                    log(`✅ Profil mobile accessible`, 'success');
+                    log(`🆔 Code employé: ${livreur.employee_code}`, 'success');
+                    log(`📍 Statut: ${livreur.is_on_duty ? 'En service' : 'Hors service'}`, 'success');
+                    successCount++;
+                } else {
+                    log(`❌ Erreur profil mobile: ${profileResponse.status}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Erreur profil: ${error.message}`, 'error');
+            }
+            
+            // Test 2: Ping mobile
+            try {
+                const pingResponse = await fetch(`${API_BASE_URL}/mobile/ping`, { headers });
+                if (pingResponse.ok) {
+                    const pingData = await pingResponse.json();
+                    log('✅ Ping mobile réussi', 'success');
+                    log(`⏰ Timestamp: ${pingData.timestamp}`, 'success');
+                    successCount++;
+                } else {
+                    log(`❌ Erreur ping: ${pingResponse.status}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Erreur ping: ${error.message}`, 'error');
+            }
+            
+            // Test 3: Statistiques
+            try {
+                const statsResponse = await fetch(`${API_BASE_URL}/mobile/stats/dashboard`, { headers });
+                if (statsResponse.ok) {
+                    const statsData = await statsResponse.json();
+                    log('✅ Statistiques accessibles', 'success');
+                    log(`📊 Agent: ${statsData.user_info.name}`, 'success');
+                    if (statsData.livreur_stats) {
+                        const stats = statsData.livreur_stats;
+                        log(`📦 Livraisons aujourd'hui: ${stats.deliveries_today}`, 'success');
+                        log(`📅 Livraisons cette semaine: ${stats.deliveries_week}`, 'success');
+                        log(`📈 Livraisons ce mois: ${stats.deliveries_month}`, 'success');
+                    }
+                    successCount++;
+                } else {
+                    log(`❌ Erreur statistiques: ${statsResponse.status}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Erreur stats: ${error.message}`, 'error');
+            }
+            
+            // Résumé final
+            log(`📊 Tests mobiles terminés: ${successCount}/${totalTests} réussis`, 
+                successCount === totalTests ? 'success' : 'error');
+            
+            if (successCount === totalTests) {
+                log('🎉 Tous les tests sont passés avec succès!', 'success');
+                log('📱 L\'agent peut maintenant utiliser l\'application mobile', 'success');
+            } else {
+                log('⚠️ Certains tests ont échoué, vérifiez la configuration', 'error');
+            }
+        }
+        
+        // Test automatique au chargement
+        window.addEventListener('load', () => {
+            log('📱 Simulateur mobile ESSIVI chargé', 'info');
+            log('💡 Cliquez sur un agent pour sélectionner ses identifiants', 'info');
+            testApiHealth();
+        });
+    </script>
+</body>
+</html>

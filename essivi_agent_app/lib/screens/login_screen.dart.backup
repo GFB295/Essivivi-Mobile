@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
+import '../widgets/custom_text_field.dart';
+import '../widgets/custom_button.dart';
+import 'otp_verification_screen.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
+  bool _rememberMe = false;
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final authProvider = context.read<AuthProvider>();
+    final success = await authProvider.login(
+      _phoneController.text.trim(),
+      _passwordController.text,
+    );
+
+    if (mounted) {
+      if (success) {
+        // Connexion réussie
+        Navigator.of(context).pushReplacementNamed('/home');
+      } else if (authProvider.error?.contains('OTP') == true) {
+        // Nécessite OTP
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => OTPVerificationScreen(
+              phoneNumber: _phoneController.text.trim(),
+            ),
+          ),
+        );
+      } else {
+        // Erreur de connexion
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(authProvider.error ?? 'Erreur de connexion'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 60),
+                
+                // Logo et titre
+                Center(
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Icon(
+                          Icons.water_drop,
+                          size: 50,
+                          color: Colors.white,
+                        ),
+                      ),
+                      
+                      const SizedBox(height: 20),
+                      
+                      Text(
+                        'ESSIVI Agent',
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).primaryColor,
+                        ),
+                      ),
+                      
+                      const SizedBox(height: 8),
+                      
+                      Text(
+                        'Connectez-vous à votre compte',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                
+                const SizedBox(height: 50),
+                
+                // Champ téléphone
+                CustomTextField(
+                  controller: _phoneController,
+                  label: 'Numéro de téléphone',
+                  hint: '+228XXXXXXXX',
+                  prefixIcon: Icons.phone,
+                  keyboardType: TextInputType.phone,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Veuillez saisir votre numéro de téléphone';
+                    }
+                    if (!RegExp(r'^\+228\d{8}$').hasMatch(value)) {
+                      return 'Format: +228XXXXXXXX';
+                    }
+                    return null;
+                  },
+                ),
+                
+                const SizedBox(height: 20),
+                
+                // Champ mot de passe
+                CustomTextField(
+                  controller: _passwordController,
+                  label: 'Mot de passe',
+                  hint: 'Saisissez votre mot de passe',
+                  prefixIcon: Icons.lock,
+                  obscureText: _obscurePassword,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Veuillez saisir votre mot de passe';
+                    }
+                    if (value.length < 6) {
+                      return 'Le mot de passe doit contenir au moins 6 caractères';
+                    }
+                    return null;
+                  },
+                ),
+                
+                const SizedBox(height: 16),
+                
+                // Se souvenir de moi
+                Row(
+                  children: [
+                    Checkbox(
+                      value: _rememberMe,
+                      onChanged: (value) {
+                        setState(() {
+                          _rememberMe = value ?? false;
+                        });
+                      },
+                    ),
+                    const Text('Se souvenir de moi'),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () {
+                        // TODO: Implémenter mot de passe oublié
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Fonctionnalité à venir'),
+                          ),
+                        );
+                      },
+                      child: const Text('Mot de passe oublié ?'),
+                    ),
+                  ],
+                ),
+                
+                const SizedBox(height: 30),
+                
+                // Bouton de connexion
+                Consumer<AuthProvider>(
+                  builder: (context, authProvider, child) {
+                    return CustomButton(
+                      text: 'Se connecter',
+                      onPressed: authProvider.isLoading ? null : _handleLogin,
+                      isLoading: authProvider.isLoading,
+                    );
+                  },
+                ),
+                
+                const SizedBox(height: 30),
+                
+                // Informations de contact
+                Center(
+                  child: Column(
+                    children: [
+                      Text(
+                        'Besoin d\'aide ?',
+                        style: TextStyle(color: Colors.grey[600]),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () {
+                          // TODO: Afficher les informations de contact
+                          showDialog(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Contact Support'),
+                              content: const Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Téléphone: +228 XX XX XX XX'),
+                                  SizedBox(height: 8),
+                                  Text('Email: support@essivi.tg'),
+                                  SizedBox(height: 8),
+                                  Text('Horaires: 8h - 18h (Lun-Ven)'),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  child: const Text('Fermer'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                        child: const Text('Contacter le support'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

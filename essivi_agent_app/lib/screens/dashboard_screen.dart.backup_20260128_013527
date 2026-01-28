@@ -1,0 +1,393 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
+import '../providers/tour_provider.dart';
+import '../widgets/custom_button.dart';
+
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ESSIVI Agent'),
+        actions: [
+          Consumer<AuthProvider>(
+            builder: (context, authProvider, child) {
+              // Use null-aware access throughout
+              final agent = authProvider.currentAgent;
+              final profilePhoto = agent?.profilePhoto;
+              final firstName = agent?.firstName;
+
+              return Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: CircleAvatar(
+                  backgroundImage: profilePhoto != null && profilePhoto.isNotEmpty
+                      ? NetworkImage(profilePhoto)
+                      : null,
+                  child: profilePhoto == null || profilePhoto.isEmpty
+                      ? Text(
+                    firstName?.substring(0, 1) ?? 'A',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  )
+                      : null,
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      body: Consumer2<AuthProvider, TourProvider>(
+        builder: (context, authProvider, tourProvider, child) {
+          // First check if authProvider itself exists
+          if (authProvider == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final agent = authProvider.currentAgent;
+          if (agent == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          return RefreshIndicator(
+            onRefresh: () async {
+              await tourProvider.initialize(agent.id);
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Salutation
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.waving_hand,
+                            color: Colors.orange,
+                            size: 30,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Bonjour ${agent.firstName}!',
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  'Agent ${agent.agentCode}',
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Statut de la tournée
+                  Card(
+                    color: tourProvider.isOnTour ? Colors.green.shade50 : Colors.orange.shade50,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                tourProvider.isOnTour ? Icons.play_circle : Icons.pause_circle,
+                                color: tourProvider.isOnTour ? Colors.green : Colors.orange,
+                                size: 30,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tourProvider.isOnTour ? 'Tournée en cours' : 'Aucune tournée active',
+                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: tourProvider.isOnTour ? Colors.green.shade700 : Colors.orange.shade700,
+                                      ),
+                                    ),
+                                    if (tourProvider.isOnTour && tourProvider.currentTour != null)
+                                      Text(
+                                        'Démarrée à ${TimeOfDay.fromDateTime(tourProvider.currentTour!.startTime).format(context)}',
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: CustomButton(
+                              text: tourProvider.isOnTour ? 'Terminer la tournée' : 'Démarrer la tournée',
+                              onPressed: tourProvider.isLoading ? null : () async {
+                                if (tourProvider.isOnTour) {
+                                  final success = await tourProvider.endTour();
+                                  if (success && context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Tournée terminée avec succès')),
+                                    );
+                                  }
+                                } else {
+                                  final success = await tourProvider.startTour(agent.id);
+                                  if (success && context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Tournée démarrée avec succès')),
+                                    );
+                                  }
+                                }
+                              },
+                              isLoading: tourProvider.isLoading,
+                              backgroundColor: tourProvider.isOnTour ? Colors.red : Colors.green,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Statistiques du jour
+                  Text(
+                    'Statistiques du jour',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          title: 'Livraisons',
+                          value: '${tourProvider.todayDeliveryCount}',
+                          icon: Icons.local_shipping,
+                          color: Colors.blue,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatCard(
+                          title: 'Quantité',
+                          value: '${tourProvider.todayTotalQuantity}',
+                          icon: Icons.inventory,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          title: 'Montant',
+                          value: '${tourProvider.todayTotalAmount.toStringAsFixed(0)} FCFA',
+                          icon: Icons.attach_money,
+                          color: Colors.orange,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatCard(
+                          title: 'Durée',
+                          value: tourProvider.isOnTour && tourProvider.currentTour != null
+                              ? _formatDuration(tourProvider.currentTour!.duration ?? Duration.zero)
+                              : '0h 0m',
+                          icon: Icons.access_time,
+                          color: Colors.purple,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Actions rapides
+                  Text(
+                    'Actions rapides',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ActionCard(
+                          title: 'Nouvelle livraison',
+                          icon: Icons.add_box,
+                          color: Colors.blue,
+                          onTap: () {
+                            // TODO: Naviguer vers l'écran de nouvelle livraison
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _ActionCard(
+                          title: 'Historique',
+                          icon: Icons.history,
+                          color: Colors.green,
+                          onTap: () {
+                            // TODO: Naviguer vers l'historique
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ActionCard(
+                          title: 'Synchroniser',
+                          icon: Icons.sync,
+                          color: Colors.orange,
+                          onTap: () async {
+                            await tourProvider.syncPendingData();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Synchronisation terminée')),
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _ActionCard(
+                          title: 'Profil',
+                          icon: Icons.person,
+                          color: Colors.purple,
+                          onTap: () {
+                            // TODO: Naviguer vers le profil
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _formatDuration(Duration duration) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes % 60;
+    return '${hours}h ${minutes}m';
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  const _StatCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 30),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Colors.grey[600],
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _ActionCard({
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 30),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

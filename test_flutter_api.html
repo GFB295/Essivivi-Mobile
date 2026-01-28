@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Flutter API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button {
+            padding: 10px 15px;
+            background-color: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover { background-color: #1976D2; }
+        input {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test Flutter API ESSIVI</h1>
+        
+        <div class="test-section">
+            <h3>🌐 Test de connectivité API</h3>
+            <button onclick="testApiHealth()">Test API Health</button>
+            <button onclick="testCORS()">Test CORS</button>
+            <div id="health-result" class="result info">Cliquez sur un bouton pour tester...</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔐 Test de connexion Marco</h3>
+            <input type="text" id="phone" value="+22870123456" placeholder="Téléphone">
+            <input type="password" id="password" value="Marco2025!" placeholder="Mot de passe">
+            <br>
+            <button onclick="testLogin()">Test Login</button>
+            <button onclick="testLoginWithHeaders()">Test avec Headers</button>
+            <div id="login-result" class="result info">Entrez les identifiants et testez...</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📱 Test routes mobiles</h3>
+            <button onclick="testMobileValidation()">Test Validation Agent</button>
+            <button onclick="testMobileVersion()">Test Version Mobile</button>
+            <div id="mobile-result" class="result info">Testez les routes mobiles...</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔧 Diagnostic réseau</h3>
+            <button onclick="testNetworkDiagnostic()">Diagnostic complet</button>
+            <div id="diagnostic-result" class="result info">Diagnostic réseau...</div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://192.168.86.24:5000/api';
+        
+        function log(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            element.className = `result ${type}`;
+            element.textContent = `[${timestamp}] ${message}`;
+        }
+        
+        function appendLog(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            element.textContent += `\n[${timestamp}] ${message}`;
+        }
+        
+        async function testApiHealth() {
+            log('health-result', 'Test de santé API...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/mobile/version`);
+                if (response.ok) {
+                    const data = await response.json();
+                    log('health-result', `✅ API OK - Version: ${data.api_version}\nSupport mobile: ${data.mobile_support}\nFonctionnalités: ${data.features.join(', ')}`, 'success');
+                } else {
+                    log('health-result', `❌ API erreur: ${response.status} - ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                log('health-result', `❌ Erreur réseau: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testCORS() {
+            log('health-result', 'Test CORS...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/mobile/version`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                const corsHeaders = [];
+                for (const [key, value] of response.headers.entries()) {
+                    if (key.toLowerCase().includes('cors') || key.toLowerCase().includes('access-control')) {
+                        corsHeaders.push(`${key}: ${value}`);
+                    }
+                }
+                
+                log('health-result', `✅ CORS OK - Status: ${response.status}\nHeaders CORS: ${corsHeaders.join('\n')}`, 'success');
+            } catch (error) {
+                log('health-result', `❌ CORS erreur: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testLogin() {
+            const phone = document.getElementById('phone').value;
+            const password = document.getElementById('password').value;
+            
+            log('login-result', `Test login: ${phone}...`, 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ phone, password })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('login-result', `✅ Login OK - Email: ${data.email}\nOTP: ${data.otp || 'Non exposé'}`, 'success');
+                    
+                    if (data.otp) {
+                        appendLog('login-result', 'Test OTP automatique...', 'info');
+                        setTimeout(() => testOTP(phone, data.otp), 1000);
+                    }
+                } else {
+                    const errorText = await response.text();
+                    log('login-result', `❌ Login erreur: ${response.status}\n${errorText}`, 'error');
+                }
+            } catch (error) {
+                log('login-result', `❌ Login exception: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testLoginWithHeaders() {
+            const phone = document.getElementById('phone').value;
+            const password = document.getElementById('password').value;
+            
+            log('login-result', `Test login avec headers étendus: ${phone}...`, 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'User-Agent': 'ESSIVI-Mobile-Test/1.0',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({ phone, password })
+                });
+                
+                log('login-result', `Status: ${response.status}\nType: ${response.type}\nOK: ${response.ok}`, 'info');
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    appendLog('login-result', `✅ Login avec headers OK\nEmail: ${data.email}\nOTP: ${data.otp || 'Non exposé'}`, 'success');
+                } else {
+                    const errorText = await response.text();
+                    appendLog('login-result', `❌ Login avec headers erreur: ${response.status}\n${errorText}`, 'error');
+                }
+            } catch (error) {
+                log('login-result', `❌ Login avec headers exception: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testOTP(phone, otp) {
+            try {
+                const response = await fetch(`${API_BASE}/auth/verify-login-otp`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ phone, otp })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    appendLog('login-result', `✅ OTP OK - User: ${data.user.first_name} ${data.user.last_name}\nToken: ${data.access_token.substring(0, 20)}...`, 'success');
+                } else {
+                    const errorText = await response.text();
+                    appendLog('login-result', `❌ OTP erreur: ${response.status}\n${errorText}`, 'error');
+                }
+            } catch (error) {
+                appendLog('login-result', `❌ OTP exception: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testMobileValidation() {
+            const phone = document.getElementById('phone').value;
+            
+            log('mobile-result', `Test validation agent: ${phone}...`, 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/mobile/validate-agent`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ phone })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('mobile-result', `✅ Validation OK - Agent: ${data.user_info.name}\nCode: ${data.user_info.employee_code}\nRôle: ${data.user_info.role}`, 'success');
+                } else {
+                    const errorText = await response.text();
+                    log('mobile-result', `❌ Validation erreur: ${response.status}\n${errorText}`, 'error');
+                }
+            } catch (error) {
+                log('mobile-result', `❌ Validation exception: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testMobileVersion() {
+            log('mobile-result', 'Test version mobile...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/mobile/version`);
+                if (response.ok) {
+                    const data = await response.json();
+                    appendLog('mobile-result', `✅ Version mobile OK\nAPI: ${data.api_version}\nSupport: ${data.mobile_support}\nFonctionnalités: ${data.features.join(', ')}`, 'success');
+                } else {
+                    appendLog('mobile-result', `❌ Version erreur: ${response.status}`, 'error');
+                }
+            } catch (error) {
+                appendLog('mobile-result', `❌ Version exception: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testNetworkDiagnostic() {
+            log('diagnostic-result', 'Diagnostic réseau complet...', 'info');
+            
+            // Test 1: Ping simple
+            try {
+                const start = Date.now();
+                const response = await fetch(`${API_BASE}/mobile/version`);
+                const latency = Date.now() - start;
+                appendLog('diagnostic-result', `✅ Ping: ${latency}ms`, 'success');
+            } catch (error) {
+                appendLog('diagnostic-result', `❌ Ping failed: ${error.message}`, 'error');
+            }
+            
+            // Test 2: DNS resolution
+            try {
+                const url = new URL(API_BASE);
+                appendLog('diagnostic-result', `✅ DNS: ${url.hostname} résolu`, 'success');
+            } catch (error) {
+                appendLog('diagnostic-result', `❌ DNS: ${error.message}`, 'error');
+            }
+            
+            // Test 3: Port accessibility
+            try {
+                const response = await fetch(`http://192.168.86.24:5000/`);
+                appendLog('diagnostic-result', `✅ Port 5000: accessible (${response.status})`, 'success');
+            } catch (error) {
+                appendLog('diagnostic-result', `❌ Port 5000: ${error.message}`, 'error');
+            }
+            
+            // Test 4: Browser info
+            const browserInfo = {
+                userAgent: navigator.userAgent,
+                language: navigator.language,
+                cookieEnabled: navigator.cookieEnabled,
+                onLine: navigator.onLine
+            };
+            appendLog('diagnostic-result', `ℹ️ Navigateur: ${browserInfo.userAgent.split(' ')[0]}\nLangue: ${browserInfo.language}\nCookies: ${browserInfo.cookieEnabled}\nEn ligne: ${browserInfo.onLine}`, 'info');
+        }
+        
+        // Test automatique au chargement
+        window.addEventListener('load', () => {
+            testApiHealth();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Login ESSIVI</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        button:hover { background-color: #1976D2; }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Debug Login ESSIVI</h1>
+        
+        <input type="text" id="phone" value="+22870123456" placeholder="Téléphone">
+        <input type="password" id="password" value="Marco2025!" placeholder="Mot de passe">
+        
+        <button onclick="testCORS()">🌐 Test CORS</button>
+        <button onclick="testLogin()">🔐 Test Login Direct</button>
+        <button onclick="testWithFetch()">📡 Test avec Fetch</button>
+        <button onclick="clearResults()">🗑️ Effacer</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://192.168.86.24:5000/api';
+        
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `result ${type}`;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            results.appendChild(div);
+            results.scrollTop = results.scrollHeight;
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+        
+        async function testCORS() {
+            log('🌐 Test CORS...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/mobile/version`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                log(`Status: ${response.status}`, response.ok ? 'success' : 'error');
+                log(`Headers: ${JSON.stringify([...response.headers.entries()])}`, 'info');
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log(`Data: ${JSON.stringify(data, null, 2)}`, 'success');
+                } else {
+                    const text = await response.text();
+                    log(`Error: ${text}`, 'error');
+                }
+            } catch (error) {
+                log(`CORS Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testLogin() {
+            const phone = document.getElementById('phone').value;
+            const password = document.getElementById('password').value;
+            
+            log(`🔐 Test Login: ${phone}`, 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        phone: phone,
+                        password: password
+                    })
+                });
+                
+                log(`Status: ${response.status}`, response.ok ? 'success' : 'error');
+                log(`Headers: ${JSON.stringify([...response.headers.entries()])}`, 'info');
+                
+                const text = await response.text();
+                log(`Response: ${text}`, response.ok ? 'success' : 'error');
+                
+                if (response.ok) {
+                    const data = JSON.parse(text);
+                    if (data.otp) {
+                        log(`🔑 OTP: ${data.otp}`, 'success');
+                        
+                        // Test OTP automatiquement
+                        setTimeout(() => testOTP(phone, data.otp), 1000);
+                    }
+                }
+            } catch (error) {
+                log(`Login Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testOTP(phone, otp) {
+            log(`🔑 Test OTP: ${otp}`, 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/verify-login-otp`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        phone: phone,
+                        otp: otp
+                    })
+                });
+                
+                log(`OTP Status: ${response.status}`, response.ok ? 'success' : 'error');
+                
+                const text = await response.text();
+                log(`OTP Response: ${text}`, response.ok ? 'success' : 'error');
+                
+                if (response.ok) {
+                    const data = JSON.parse(text);
+                    log(`✅ Login Success! Token: ${data.access_token?.substring(0, 20)}...`, 'success');
+                    log(`👤 User: ${data.user?.first_name} ${data.user?.last_name}`, 'success');
+                }
+            } catch (error) {
+                log(`OTP Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testWithFetch() {
+            const phone = document.getElementById('phone').value;
+            const password = document.getElementById('password').value;
+            
+            log('📡 Test avec Fetch (mode no-cors)...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        phone: phone,
+                        password: password
+                    })
+                });
+                
+                log(`Fetch Status: ${response.status}`, 'info');
+                log(`Fetch Type: ${response.type}`, 'info');
+                log(`Fetch OK: ${response.ok}`, 'info');
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log(`Fetch Success: ${JSON.stringify(data, null, 2)}`, 'success');
+                } else {
+                    const text = await response.text();
+                    log(`Fetch Error: ${text}`, 'error');
+                }
+            } catch (error) {
+                log(`Fetch Exception: ${error.message}`, 'error');
+                log(`Error Stack: ${error.stack}`, 'error');
+            }
+        }
+        
+        // Test automatique au chargement
+        window.addEventListener('load', () => {
+            log('🚀 Debug Login chargé', 'info');
+            testCORS();
+        });
+    </script>
+</body>
+</html>

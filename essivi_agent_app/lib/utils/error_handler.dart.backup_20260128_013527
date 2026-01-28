@@ -1,0 +1,338 @@
+import 'package:flutter/foundation.dart';
+import 'package:dio/dio.dart';
+
+/// ✅ Gestionnaire d'erreurs centralisé moderne avec support API avancé
+class ErrorHandler {
+  static ErrorHandler? _instance;
+  static ErrorHandler get instance => _instance ??= ErrorHandler._();
+  
+  ErrorHandler._();
+
+  /// ✅ Traite les erreurs API et retourne un message structuré
+  Future<String> processApiError(DioException error) async {
+    // Log l'erreur en mode debug
+    if (kDebugMode) {
+      print('🔥 API Error: ${error.requestOptions.path}');
+      print('   Status: ${error.response?.statusCode}');
+      print('   Data: ${error.response?.data}');
+      print('   Type: ${error.type}');
+    }
+
+    // Traiter selon le type d'erreur
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+        return 'Délai de connexion dépassé. Vérifiez votre connexion internet.';
+      case DioExceptionType.sendTimeout:
+        return 'Délai d\'envoi dépassé. Vérifiez votre connexion internet.';
+      case DioExceptionType.receiveTimeout:
+        return 'Délai de réception dépassé. Vérifiez votre connexion internet.';
+      case DioExceptionType.badResponse:
+        return _handleBadResponse(error);
+      case DioExceptionType.cancel:
+        return 'Requête annulée.';
+      case DioExceptionType.connectionError:
+        return _handleConnectionError(error);
+      case DioExceptionType.badCertificate:
+        return 'Certificat de sécurité invalide.';
+      case DioExceptionType.unknown:
+        return _handleUnknownError(error);
+      default:
+        return 'Erreur de communication avec le serveur.';
+    }
+  }
+
+  /// ✅ Traite les erreurs de réponse HTTP avec codes spécifiques
+  String _handleBadResponse(DioException error) {
+    final statusCode = error.response?.statusCode;
+    final data = error.response?.data;
+    
+    // Extraire le message d'erreur du serveur
+    String? serverMessage;
+    String? errorCode;
+    
+    if (data is Map<String, dynamic>) {
+      serverMessage = data['error'] ?? data['message'];
+      errorCode = data['code'];
+    } else if (data is String) {
+      serverMessage = data;
+    }
+    
+    // Gestion spécifique des codes d'erreur ESSIVI
+    if (errorCode != null) {
+      switch (errorCode) {
+        case 'INVALID_CREDENTIALS':
+          return 'Identifiants invalides. Vérifiez votre numéro de téléphone et mot de passe.';
+        case 'ACCOUNT_LOCKED':
+          return serverMessage ?? 'Compte temporairement verrouillé. Réessayez plus tard.';
+        case 'ACCOUNT_DISABLED':
+          return 'Compte désactivé. Contactez l\'administrateur.';
+        case 'TOKEN_EXPIRED':
+          return 'Session expirée. Veuillez vous reconnecter.';
+        case 'INSUFFICIENT_PERMISSIONS':
+          return 'Permissions insuffisantes pour cette action.';
+        case 'VALIDATION_ERROR':
+          return serverMessage ?? 'Données de validation incorrectes.';
+        case 'OTP_EXPIRED':
+          return 'Code OTP expiré. Demandez un nouveau code.';
+        case 'OTP_INVALID':
+          return 'Code OTP invalide. Vérifiez le code saisi.';
+        case 'RATE_LIMITED':
+          return 'Trop de tentatives. Veuillez patienter avant de réessayer.';
+        default:
+          return serverMessage ?? 'Erreur serveur.';
+      }
+    }
+    
+    // Gestion par code de statut HTTP
+    switch (statusCode) {
+      case 400:
+        return serverMessage ?? 'Données invalides.';
+      case 401:
+        return serverMessage ?? 'Session expirée. Veuillez vous reconnecter.';
+      case 403:
+        return serverMessage ?? 'Accès refusé. Permissions insuffisantes.';
+      case 404:
+        return serverMessage ?? 'Ressource non trouvée.';
+      case 409:
+        return serverMessage ?? 'Conflit de données. Actualisez et réessayez.';
+      case 422:
+        return serverMessage ?? 'Données de validation incorrectes.';
+      case 429:
+        return 'Trop de requêtes. Veuillez patienter.';
+      case 500:
+        return 'Erreur serveur interne. Réessayez plus tard.';
+      case 502:
+        return 'Serveur temporairement indisponible.';
+      case 503:
+        return 'Service temporairement indisponible.';
+      case 504:
+        return 'Délai d\'attente du serveur dépassé.';
+      default:
+        return serverMessage ?? 'Erreur serveur (${statusCode}).';
+    }
+  }
+
+  /// ✅ Traite les erreurs de connexion
+  String _handleConnectionError(DioException error) {
+    final message = error.message?.toLowerCase() ?? '';
+    
+    if (message.contains('network is unreachable') || 
+        message.contains('no address associated with hostname')) {
+      return 'Pas de connexion internet. Vérifiez votre connexion.';
+    }
+    
+    if (message.contains('connection refused') || 
+        message.contains('failed to connect')) {
+      return 'Impossible de se connecter au serveur. Vérifiez que le serveur est démarré.';
+    }
+    
+    if (message.contains('certificate') || message.contains('ssl')) {
+      return 'Erreur de certificat SSL. Contactez le support technique.';
+    }
+    
+    return 'Erreur de connexion. Vérifiez votre connexion internet.';
+  }
+
+  /// ✅ Traite les erreurs inconnues
+  String _handleUnknownError(DioException error) {
+    final message = error.message ?? '';
+    
+    if (message.contains('SocketException')) {
+      return 'Erreur de réseau. Vérifiez votre connexion internet.';
+    }
+    
+    if (message.contains('FormatException')) {
+      return 'Format de données invalide reçu du serveur.';
+    }
+    
+    if (message.contains('TimeoutException')) {
+      return 'Délai d\'attente dépassé. Réessayez.';
+    }
+    
+    return 'Erreur inconnue: ${error.message}';
+  }
+
+  /// ✅ Traite les erreurs Dio (méthode publique)
+  String getDioErrorMessage(DioException error) {
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+        return 'Délai de connexion dépassé. Vérifiez votre connexion internet.';
+      case DioExceptionType.sendTimeout:
+        return 'Délai d\'envoi dépassé. Vérifiez votre connexion internet.';
+      case DioExceptionType.receiveTimeout:
+        return 'Délai de réception dépassé. Vérifiez votre connexion internet.';
+      case DioExceptionType.badResponse:
+        return _handleBadResponse(error);
+      case DioExceptionType.cancel:
+        return 'Requête annulée.';
+      case DioExceptionType.connectionError:
+        return _handleConnectionError(error);
+      case DioExceptionType.badCertificate:
+        return 'Certificat de sécurité invalide.';
+      case DioExceptionType.unknown:
+        return _handleUnknownError(error);
+      default:
+        return 'Erreur de communication avec le serveur.';
+    }
+  }
+
+  /// ✅ Traite les erreurs génériques
+  String getErrorMessage(dynamic error) {
+    if (error is DioException) {
+      return getDioErrorMessage(error);
+    }
+    
+    if (error is Exception) {
+      return error.toString().replaceFirst('Exception: ', '');
+    }
+    
+    return error.toString();
+  }
+
+  /// ✅ Log les erreurs en mode debug avec plus de détails
+  void logError(String context, dynamic error, [StackTrace? stackTrace]) {
+    if (kDebugMode) {
+      print('❌ Error in $context: $error');
+      
+      if (error is DioException) {
+        print('   Request: ${error.requestOptions.method} ${error.requestOptions.path}');
+        print('   Status: ${error.response?.statusCode}');
+        print('   Data: ${error.response?.data}');
+      }
+      
+      if (stackTrace != null) {
+        print('Stack trace: $stackTrace');
+      }
+    }
+  }
+
+  /// ✅ Détermine si une erreur nécessite une reconnexion
+  bool requiresReauth(dynamic error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      if (statusCode == 401) return true;
+      
+      // Vérifier les codes d'erreur spécifiques
+      final data = error.response?.data;
+      if (data is Map<String, dynamic>) {
+        final code = data['code'];
+        return ['TOKEN_EXPIRED', 'INVALID_TOKEN', 'SESSION_EXPIRED'].contains(code);
+      }
+    }
+    return false;
+  }
+
+  /// ✅ Détermine si une erreur est liée à la connectivité
+  bool isNetworkError(dynamic error) {
+    if (error is DioException) {
+      return [
+        DioExceptionType.connectionTimeout,
+        DioExceptionType.sendTimeout,
+        DioExceptionType.receiveTimeout,
+        DioExceptionType.connectionError,
+      ].contains(error.type);
+    }
+    return false;
+  }
+
+  /// ✅ Détermine si une erreur est temporaire (retry possible)
+  bool isRetryableError(dynamic error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      
+      // Erreurs de réseau (retry possible)
+      if (isNetworkError(error)) return true;
+      
+      // Erreurs serveur temporaires
+      if (statusCode != null && [500, 502, 503, 504].contains(statusCode)) {
+        return true;
+      }
+      
+      // Rate limiting
+      if (statusCode == 429) return true;
+    }
+    
+    return false;
+  }
+
+  /// ✅ Retourne un code d'erreur standardisé
+  String getErrorCode(dynamic error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map<String, dynamic> && data['code'] != null) {
+        return data['code'];
+      }
+      
+      final statusCode = error.response?.statusCode;
+      if (statusCode != null) {
+        return 'HTTP_$statusCode';
+      }
+      
+      return error.type.toString().replaceAll('DioExceptionType.', '').toUpperCase();
+    }
+    return 'UNKNOWN_ERROR';
+  }
+
+  /// ✅ Crée un rapport d'erreur détaillé pour le débogage
+  Map<String, dynamic> createErrorReport(dynamic error, String context) {
+    final report = <String, dynamic>{
+      'context': context,
+      'timestamp': DateTime.now().toIso8601String(),
+      'error_type': error.runtimeType.toString(),
+      'message': getErrorMessage(error),
+      'code': getErrorCode(error),
+      'is_network_error': isNetworkError(error),
+      'requires_reauth': requiresReauth(error),
+      'is_retryable': isRetryableError(error),
+    };
+
+    if (error is DioException) {
+      report['dio_details'] = {
+        'method': error.requestOptions.method,
+        'url': error.requestOptions.path,
+        'status_code': error.response?.statusCode,
+        'response_data': error.response?.data,
+        'dio_type': error.type.toString(),
+      };
+    }
+
+    return report;
+  }
+
+  // ==================== MÉTHODES DE COMPATIBILITÉ ====================
+
+  /// Gère les erreurs Dio de manière centralisée (compatibilité)
+  static String handleDioError(DioException error) {
+    return ErrorHandler.instance.getDioErrorMessage(error);
+  }
+
+  /// Gère les erreurs génériques (compatibilité)
+  static String handleGenericError(dynamic error) {
+    return ErrorHandler.instance.getErrorMessage(error);
+  }
+
+  /// Détermine si une erreur nécessite une reconnexion (compatibilité)
+  static bool requiresReauth(dynamic error) {
+    return ErrorHandler.instance.requiresReauth(error);
+  }
+
+  /// Détermine si une erreur est temporaire (compatibilité)
+  static bool isTemporaryError(dynamic error) {
+    return ErrorHandler.instance.isRetryableError(error);
+  }
+
+  /// Obtient un code d'erreur standardisé (compatibilité)
+  static String getErrorCode(dynamic error) {
+    return ErrorHandler.instance.getErrorCode(error);
+  }
+
+  /// Log une erreur avec contexte (compatibilité)
+  static void logError(String context, dynamic error, [StackTrace? stackTrace]) {
+    ErrorHandler.instance.logError(context, error, stackTrace);
+  }
+
+  /// Crée une exception personnalisée avec contexte (compatibilité)
+  static Exception createException(String message, [String? code]) {
+    return Exception(code != null ? '[$code] $message' : message);
+  }
+}

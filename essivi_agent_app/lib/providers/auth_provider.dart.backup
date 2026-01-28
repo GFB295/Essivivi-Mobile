@@ -1,0 +1,236 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../models/agent.dart';
+import '../services/api_service.dart';
+
+class AuthProvider with ChangeNotifier {
+  static const FlutterSecureStorage _storage = FlutterSecureStorage();
+  final ApiService _apiService = ApiService();
+
+  Agent? _currentAgent;
+  bool _isAuthenticated = false;
+  bool _isLoading = false;
+  String? _error;
+
+  Agent? get currentAgent => _currentAgent;
+  bool get isAuthenticated => _isAuthenticated;
+  bool get isLoading => _isLoading;
+  String? get error => _error;
+
+  // Initialiser l'état d'authentification au démarrage
+  Future<void> initializeAuth() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final token = await _storage.read(key: 'auth_token');
+      final agentData = await _storage.read(key: 'agent_data');
+
+      if (token != null && agentData != null) {
+        _currentAgent = Agent.fromJson(jsonDecode(agentData));
+        _isAuthenticated = true;
+        
+        // Vérifier si le token est toujours valide
+        try {
+          final profileData = await _apiService.getAgentProfile();
+          if (profileData['user'] != null) {
+            // Créer un agent à partir des données utilisateur
+            final user = profileData['user'];
+            _currentAgent = Agent(
+              id: user['id'].toString(),
+              agentCode: profileData['livreur']?['employee_code'] ?? 'AGT001',
+              firstName: user['first_name'] ?? 'Agent',
+              lastName: user['last_name'] ?? 'Test',
+              phone: user['phone'] ?? '',
+              email: user['email'],
+              isActive: user['is_active'] ?? true,
+              createdAt: DateTime.parse(user['created_at'] ?? DateTime.now().toIso8601String()),
+            );
+            await _storage.write(key: 'agent_data', value: jsonEncode(_currentAgent!.toJson()));
+          }
+        } catch (e) {
+          // Token invalide, déconnecter
+          await logout();
+        }
+      }
+    } catch (e) {
+      _error = 'Erreur lors de l\'initialisation: ${e.toString()}';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // Connexion
+  Future<bool> login(String phone, String password) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.login(phone, password);
+      
+      // Si la réponse contient un OTP, cela signifie qu'une vérification OTP est requise
+      if (response['otp'] != null || response['message']?.toString().contains('OTP') == true) {
+        _isLoading = false;
+        notifyListeners();
+        return false; // Nécessite OTP
+      }
+
+      // Si on a directement un agent dans la réponse
+      if (response['agent'] != null) {
+        _currentAgent = Agent.fromJson(response['agent']);
+        _isAuthenticated = true;
+      }
+      
+      _isLoading = false;
+      notifyListeners();
+      return _isAuthenticated;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Vérification OTP
+  Future<bool> verifyOTP(String phone, String otp) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.verifyOTP(phone, otp);
+      
+      if (response['user'] != null) {
+        // L'utilisateur est connecté, mais nous devons récupérer les données de l'agent
+        try {
+          final profileData = await _apiService.getAgentProfile();
+          if (profileData['user'] != null) {
+            final user = profileData['user'];
+            _currentAgent = Agent(
+              id: user['id'].toString(),
+              agentCode: profileData['livreur']?['employee_code'] ?? 'AGT001',
+              firstName: user['first_name'] ?? 'Agent',
+              lastName: user['last_name'] ?? 'Test',
+              phone: user['phone'] ?? phone,
+              email: user['email'],
+              isActive: user['is_active'] ?? true,
+              createdAt: DateTime.parse(user['created_at'] ?? DateTime.now().toIso8601String()),
+            );
+            _isAuthenticated = true;
+          }
+        } catch (e) {
+          // Si on ne peut pas récupérer le profil agent, créer un agent basique
+          final user = response['user'];
+          _currentAgent = Agent(
+            id: user['id'].toString(),
+            agentCode: 'AGT001',
+            firstName: user['first_name'] ?? 'Agent',
+            lastName: user['last_name'] ?? 'Test',
+            phone: user['phone'] ?? phone,
+            email: user['email'],
+            isActive: user['is_active'] ?? true,
+            createdAt: DateTime.now(),
+          );
+          _isAuthenticated = true;
+        }
+      } else {
+        _error = 'Données utilisateur manquantes';
+      }
+      
+      _isLoading = false;
+      notifyListeners();
+      return _isAuthenticated;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Déconnexion
+  Future<void> logout() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      await _apiService.logout();
+    } catch (e) {
+      // Ignorer les erreurs de déconnexion
+    } finally {
+      _currentAgent = null;
+      _isAuthenticated = false;
+      _isLoading = false;
+      _error = null;
+      notifyListeners();
+    }
+  }
+
+  // Mise à jour du profil
+  Future<bool> updateProfile(Agent updatedAgent) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final profileData = await _apiService.updateAgentProfile(updatedAgent.toJson());
+      if (profileData['user'] != null) {
+        final user = profileData['user'];
+        _currentAgent = Agent(
+          id: user['id'].toString(),
+          agentCode: profileData['livreur']?['employee_code'] ?? updatedAgent.agentCode,
+          firstName: user['first_name'] ?? updatedAgent.firstName,
+          lastName: user['last_name'] ?? updatedAgent.lastName,
+          phone: user['phone'] ?? updatedAgent.phone,
+          email: user['email'] ?? updatedAgent.email,
+          isActive: user['is_active'] ?? updatedAgent.isActive,
+          createdAt: DateTime.parse(user['created_at'] ?? DateTime.now().toIso8601String()),
+        );
+        await _storage.write(key: 'agent_data', value: jsonEncode(_currentAgent!.toJson()));
+      }
+      
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Changement de mot de passe
+  Future<bool> changePassword(String oldPassword, String newPassword) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final success = await _apiService.changePassword(oldPassword, newPassword);
+      
+      if (!success) {
+        _error = 'Ancien mot de passe incorrect';
+      }
+      
+      _isLoading = false;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Effacer l'erreur
+  void clearError() {
+    _error = null;
+    notifyListeners();
+  }
+}

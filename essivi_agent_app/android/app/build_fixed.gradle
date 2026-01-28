@@ -1,0 +1,108 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+// ✅ Configuration Android moderne et compatible
+android {
+    namespace = "com.essivi.agent"  // ✅ Namespace plus professionnel
+    compileSdk = 34  // ✅ Version moderne et stable
+    ndkVersion = "25.1.8937393"  // ✅ Version NDK stable
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_1_8.toString()
+    }
+
+    defaultConfig {
+        applicationId = "com.essivi.agent"  // ✅ ID d'application professionnel
+        
+        // ✅ Versions SDK compatibles avec tous les plugins
+        minSdk = 21  // ✅ Compatible avec la plupart des appareils
+        targetSdk = 34  // ✅ Version moderne
+        
+        versionCode = 1
+        versionName = "1.0.0"
+        
+        // ✅ Configuration pour éviter les problèmes de mémoire
+        multiDexEnabled = true
+        
+        // ✅ Configuration pour les tests
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        debug {
+            // ✅ Configuration debug optimisée
+            minifyEnabled = false
+            shrinkResources = false
+            debuggable = true
+            
+            // ✅ Configuration pour éviter les problèmes de signature
+            signingConfig = signingConfigs.debug
+        }
+        
+        release {
+            // ✅ Configuration release optimisée
+            minifyEnabled = true
+            shrinkResources = true
+            debuggable = false
+            
+            // ✅ Configuration ProGuard pour l'optimisation
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            
+            // TODO: Configurer la signature pour la production
+            signingConfig = signingConfigs.debug
+        }
+    }
+    
+    // ✅ Configuration pour éviter les conflits de packaging
+    packagingOptions {
+        pickFirst '**/libc++_shared.so'
+        pickFirst '**/libjsc.so'
+        exclude 'META-INF/DEPENDENCIES'
+        exclude 'META-INF/LICENSE'
+        exclude 'META-INF/LICENSE.txt'
+        exclude 'META-INF/NOTICE'
+        exclude 'META-INF/NOTICE.txt'
+    }
+    
+    // ✅ Configuration lint pour éviter les erreurs de build
+    lintOptions {
+        disable 'InvalidPackage'
+        disable 'MissingTranslation'
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+    
+    // ✅ Configuration pour les ressources
+    aaptOptions {
+        noCompress 'tflite'
+        noCompress 'lite'
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+// ✅ Dépendances Android modernes
+dependencies {
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.7.0'
+    implementation 'androidx.activity:activity-compose:1.8.2'
+    
+    // ✅ Support pour MultiDex
+    implementation 'androidx.multidex:multidex:2.0.1'
+    
+    // ✅ Dépendances de test
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+}
